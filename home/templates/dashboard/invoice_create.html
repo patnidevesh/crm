@@ -1,0 +1,131 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block title %}Create Invoice{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="card shadow-sm p-4">
+    <h3 class="mb-3 fw-semibold">Create Invoice</h3>
+
+    <form method="POST" novalidate>
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-6">{{ form.lead.label_tag }} {{ form.lead }}</div>
+        <div class="col-md-6">{{ form.invoice_number.label_tag }} {{ form.invoice_number }}</div>
+      </div>
+
+      <div class="form-check mt-3">
+        {{ form.paid }} {{ form.paid.label_tag }}
+      </div>
+      <div class="col-md-6">{{ form.issued_date.label_tag }} {{ form.issued_date }}</div>
+
+      <hr class="my-4" />
+      <h5 class="fw-semibold mb-3">Invoice Items</h5>
+
+      <!-- management form (required) -->
+      {{ formset.management_form }}
+
+      <!-- visible item rows container -->
+      <div id="invoice-items">
+        {% for form in formset %}
+        <div class="invoice-item border rounded p-3 mb-3 bg-light">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-6">
+              {{ form.description.label_tag }}
+              {{ form.description }}
+            </div>
+            <div class="col-md-2">
+              {{ form.quantity.label_tag }}
+              {{ form.quantity }}
+            </div>
+            <div class="col-md-3">
+              {{ form.rate.label_tag }}
+              {{ form.rate }}
+            </div>
+            <div class="col-md-1 text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger remove-item">✖</button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- hidden template row (used when there are zero rows or as canonical clone) -->
+      <div id="invoice-item-template" class="d-none">
+        <div class="invoice-item border rounded p-3 mb-3 bg-light">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-6">
+              <label>Description</label>
+              <input type="text" name="__name__-description" class="form-control" />
+            </div>
+            <div class="col-md-2">
+              <label>Quantity</label>
+              <input type="number" name="__name__-quantity" class="form-control" />
+            </div>
+            <div class="col-md-3">
+              <label>Rate</label>
+              <input type="number" step="0.01" name="__name__-rate" class="form-control" />
+            </div>
+            <div class="col-md-1 text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger remove-item">✖</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="add-item" class="btn btn-outline-primary mt-2">+ Add Item</button>
+
+      <div class="mt-4">
+        <button type="submit" class="btn btn-primary">Save Invoice</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const totalForms = document.querySelector('input[name="items-TOTAL_FORMS"]');
+  const formContainer = document.getElementById("invoice-items");
+  const addButton = document.getElementById("add-item");
+  const emptyFormTemplate = document.getElementById("invoice-item-template").innerHTML;
+
+  function updateFormIndexes() {
+    const forms = formContainer.querySelectorAll(".invoice-item");
+    forms.forEach((form, index) => {
+      form.querySelectorAll("input, select, textarea, label").forEach(el => {
+        if (el.name) el.name = el.name.replace(/items-\d+-/, `items-${index}-`);
+        if (el.id) el.id = el.id.replace(/id_items-\d+-/, `id_items-${index}-`);
+      });
+    });
+    totalForms.value = forms.length;
+  }
+
+  addButton.addEventListener("click", function () {
+    const formIndex = parseInt(totalForms.value);
+    const newFormHTML = emptyFormTemplate.replace(/__name__/g, `items-${formIndex}`);
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = newFormHTML;
+    const newForm = wrapper.firstElementChild;
+    formContainer.appendChild(newForm);
+    totalForms.value = formIndex + 1;
+    attachRemoveHandler(newForm);
+  });
+
+  function attachRemoveHandler(formEl) {
+    const removeBtn = formEl.querySelector(".remove-item");
+    if (removeBtn) {
+      removeBtn.addEventListener("click", () => {
+        formEl.remove();
+        updateFormIndexes();
+      });
+    }
+  }
+
+  // Attach remove handler to existing forms
+  formContainer.querySelectorAll(".invoice-item").forEach(formEl => {
+    attachRemoveHandler(formEl);
+  });
+});
+</script>
+
+{% endblock %}

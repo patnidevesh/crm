@@ -1,0 +1,146 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}CRM Dashboard{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #3f51b5;
+      --surface: #ffffff;
+      --background: #f7f8fa;
+      --text-primary: #1f1f1f;
+      --text-secondary: #6c757d;
+      --border-radius: 16px;
+      --elevation: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    body {
+      background-color: var(--background);
+      font-family: 'Roboto', sans-serif;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px;
+      height: 100vh;
+      position: fixed;
+      background-color: var(--surface);
+      box-shadow: var(--elevation);
+      display: flex;
+      flex-direction: column;
+      padding-top: 20px;
+    }
+
+    .sidebar h5 {
+      text-align: center;
+      color: var(--primary);
+      font-weight: 600;
+      margin-bottom: 2rem;
+    }
+
+    .sidebar a {
+      text-decoration: none;
+      color: var(--text-secondary);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      border-radius: 10px;
+      margin: 4px 10px;
+      transition: all 0.2s ease-in-out;
+    }
+
+    .sidebar a:hover, .sidebar a.active {
+      background-color: #e8eaf6;
+      color: var(--primary);
+    }
+
+    .sidebar .material-icons-round {
+      font-size: 22px;
+      margin-right: 10px;
+    }
+
+    .content {
+      margin-left: 240px;
+      padding: 30px;
+    }
+
+    /* Cards */
+    .card {
+      border: none;
+      border-radius: var(--border-radius);
+      box-shadow: var(--elevation);
+      background: var(--surface);
+    }
+
+    .card h5 {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    /* Floating Button */
+    .fab {
+      position: fixed;
+      bottom: 40px;
+      right: 40px;
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 56px;
+      height: 56px;
+      font-size: 28px;
+      box-shadow: 0 4px 10px rgba(63,81,181,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;
+    }
+
+    .fab:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <h5>CRM</h5>
+    <a href="{% url 'dashboard' %}" class="{% if page == 'dashboard' %}active{% endif %}">
+      <span class="material-icons-round">dashboard</span> Dashboard
+    </a>
+    <a href="{% url 'leads_list' %}" class="{% if page == 'leads' %}active{% endif %}">
+      <span class="material-icons-round">group</span> Leads
+    </a>
+    <a href="{% url 'invoices_list' %}" class="{% if page == 'invoices' %}active{% endif %}">
+      <span class="material-icons-round">receipt_long</span> Invoices
+    </a>
+  </div>
+  <nav class="navbar navbar-light bg-white shadow-sm">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="{% url 'dashboard' %}">
+      {% if company_logo %}
+        <img src="{{ company_logo |default_if_none:'' }}" height="40" alt="Logo" class="me-2" />
+      {% else %}
+        <span class="fw-bold">{{ company_name }}</span>
+      {% endif %}
+    </a>
+    <div class="d-flex align-items-center">
+      <a href="{% url 'profile' %}" class="me-3">Profile</a>
+      <a href="{% url 'logout' %}" class="btn btn-outline-danger btn-sm">Logout</a>
+    </div>
+  </div>
+</nav>
+
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

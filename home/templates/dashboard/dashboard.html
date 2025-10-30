@@ -1,0 +1,156 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<h3 class="mb-4 fw-semibold">Dashboard Overview</h3>
+
+<!-- Stat Cards with Trends -->
+ <!-- Preset Buttons & Date Range Picker -->
+<div class="d-flex justify-content-start align-items-end gap-2 mt-5 mb-3">
+  <button class="btn btn-outline-primary rounded-pill btn-sm active" data-range="6m">Last 6 Months</button>
+  <button class="btn btn-outline-primary rounded-pill btn-sm" data-range="3m">Last 3 Months</button>
+  <button class="btn btn-outline-primary rounded-pill btn-sm" data-range="1y">Last 1 Year</button>
+  <button class="btn btn-outline-primary rounded-pill btn-sm" data-range="custom">Custom</button>
+</div>
+<input id="date-range" type="text" class="form-control w-auto shadow-sm rounded-pill mb-4" placeholder="Select Date Range" readonly>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 p-4 text-center bg-white rounded-4">
+      <h6 class="text-muted">Leads</h6>
+      <h2 id="leads-count" class="text-primary fw-bold mt-2">{{ leads_count }}</h2>
+      <p id="leads-trend" class="small mt-2 {% if leads_trend >= 0 %}text-success{% else %}text-danger{% endif %}">
+        {% if leads_trend >= 0 %}▲{% else %}▼{% endif %} {{ leads_trend|floatformat:1 }}% vs last month
+      </p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 p-4 text-center bg-white rounded-4">
+      <h6 class="text-muted">Invoices</h6>
+      <h2 id="invoices-count" class="text-success fw-bold mt-2">{{ invoices_count }}</h2>
+      <p id="invoice-trend" class="small mt-2 {% if invoice_trend >= 0 %}text-success{% else %}text-danger{% endif %}">
+        {% if invoice_trend >= 0 %}▲{% else %}▼{% endif %} {{ invoice_trend|floatformat:1 }}% vs last month
+      </p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm border-0 p-4 text-center bg-white rounded-4">
+      <h6 class="text-muted">Total Revenue</h6>
+      <h2 id="total-revenue" class="text-info fw-bold mt-2">₹{{ total_revenue }}</h2>
+      <p id="revenue-trend" class="small mt-2 {% if revenue_trend >= 0 %}text-success{% else %}text-danger{% endif %}">
+        {% if revenue_trend >= 0 %}▲{% else %}▼{% endif %} {{ revenue_trend|floatformat:1 }}% vs last month
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="card shadow-sm border-0 p-4 bg-white rounded-4">
+      <h6 class="fw-semibold mb-3 text-muted">Revenue (Monthly)</h6>
+      <canvas id="revenueChart" height="180"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm border-0 p-4 bg-white rounded-4">
+      <h6 class="fw-semibold mb-3 text-muted">Leads Growth (Monthly)</h6>
+      <canvas id="leadsChart" height="180"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Invoices -->
+<div class="card mt-5 shadow-sm border-0 p-4 bg-white rounded-4">
+  <h6 class="mb-3 fw-semibold text-muted">Recent Invoices</h6>
+  <table class="table align-middle">
+    <thead>
+      <tr class="text-muted"><th>Invoice #</th><th>Lead</th><th>Paid</th></tr>
+    </thead>
+    <tbody>
+      {% for invoice in recent_invoices %}
+      <tr>
+        <td>{{ invoice.invoice_number }}</td>
+        <td>{{ invoice.lead.name }}</td>
+        <td>{% if invoice.paid %}✅{% else %}❌{% endif %}</td>
+        <td><a href="{% url 'invoice-pdf' invoice.pk %}" class="btn btn-sm btn-outline-primary">Download PDF</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="text-center text-muted">No invoices yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Chart.js + Flatpickr -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let revenueChart, leadsChart;
+const fp = flatpickr("#date-range", { mode: "range", dateFormat: "Y-m-d" });
+
+// Fetch data and render charts
+async function fetchChartData(startDate, endDate){
+    const res = await fetch(`/admin/chart-data/?start_date=${startDate}&end_date=${endDate}`);
+    return res.json();
+}
+
+function updateStats(stats){
+    document.getElementById("leads-count").innerText = stats.total_leads;
+    document.getElementById("invoices-count").innerText = stats.total_invoices;
+    document.getElementById("total-revenue").innerText = `₹${stats.total_revenue.toLocaleString()}`;
+}
+
+async function renderCharts(startDate, endDate){
+    if(!startDate || !endDate) return;
+    const data = await fetchChartData(startDate, endDate);
+    updateStats(data.stats);
+
+    const chartOptions = { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, grid:{color:"rgba(0,0,0,0.05)"}, ticks:{color:"#999"}}, x:{grid:{display:false}, ticks:{color:"#999"}}}};
+
+    const revCtx = document.getElementById("revenueChart").getContext("2d");
+    const leadsCtx = document.getElementById("leadsChart").getContext("2d");
+
+    if(revenueChart) revenueChart.destroy();
+    if(leadsChart) leadsChart.destroy();
+
+    revenueChart = new Chart(revCtx, {type:"line", data:{labels:data.revenue_labels, datasets:[{data:data.revenue_values, borderColor:"#3f51b5", backgroundColor:"rgba(63,81,181,0.05)", tension:0.4, fill:true, borderWidth:2, pointRadius:3} ]}, options: chartOptions});
+    leadsChart = new Chart(leadsCtx, {type:"bar", data:{labels:data.leads_labels, datasets:[{data:data.leads_values, backgroundColor:"rgba(76,175,80,0.6)", borderRadius:6, barThickness:24}]}, options: chartOptions});
+}
+
+// Preset Buttons
+document.querySelectorAll("button[data-range]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+        document.querySelectorAll("button[data-range]").forEach(b=>b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const range = btn.dataset.range;
+        const end = new Date();
+        let start;
+
+        if(range==="3m") start = new Date(end.getFullYear(), end.getMonth()-3, 1);
+        else if(range==="6m") start = new Date(end.getFullYear(), end.getMonth()-6, 1);
+        else if(range==="1y") start = new Date(end.getFullYear()-1, end.getMonth(), 1);
+        else { fp.open(); return; }
+
+        fp.clear();
+        renderCharts(start.toISOString().split("T")[0], end.toISOString().split("T")[0]);
+    });
+});
+
+// Custom Picker
+fp.config.onClose.push(selectedDates=>{
+    if(selectedDates.length===2){
+        const start = selectedDates[0].toISOString().split("T")[0];
+        const end = selectedDates[1].toISOString().split("T")[0];
+        renderCharts(start, end);
+    }
+});
+
+// Initial load: Last 6 months
+const defaultEnd = new Date();
+const defaultStart = new Date(defaultEnd.getFullYear(), defaultEnd.getMonth()-6, 1);
+renderCharts(defaultStart.toISOString().split("T")[0], defaultEnd.toISOString().split("T")[0]);
+</script>
+{% endblock %}
